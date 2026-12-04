@@ -1,4 +1,4 @@
-name: release-exe
+name: release-build
 
 on:
   workflow_dispatch:
@@ -10,7 +10,27 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: python -m pip install --upgrade pip pygame
+      - name: Syntax
+        run: python -m py_compile game.py
+      - name: Smoke test
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          SMOKE: '1'
+          MOBILE: '1'
+        run: timeout 90 python game.py
+
   build-windows:
+    needs: check
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,15 +40,80 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --upgrade pip pygame pyinstaller
       - name: Build exe
-        run: pyinstaller --onefile --noconsole --clean --name ParkourRunner --collect-all pygame game.py
+        run: pyinstaller --onefile --noconsole --clean --name Bezdna --collect-all pygame --add-data "assets;assets" game.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/Bezdna.exe
+
+  build-linux:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libsdl2-mixer-dev
+          python -m pip install --upgrade pip pygame pyinstaller
+      - name: Build binary
+        run: pyinstaller --onefile --clean --name bezdna --collect-all pygame --add-data "assets:assets" game.py
+      - name: Package tarball
+        run: |
+          mkdir -p pkg
+          cp dist/bezdna pkg/
+          cp assets/logo.png pkg/
+          cp README.md pkg/ 2>/dev/null || true
+          tar -czf bezdna-linux-x86_64.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-bin
+          path: bezdna-linux-x86_64.tar.gz
+
+  publish:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Assemble release files
+        run: |
+          mkdir -p files
+          cp windows-exe/Bezdna.exe files/
+          cp linux-bin/bezdna-linux-x86_64.tar.gz files/
+          ls -la files
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: ParkourRunner RPG v2.0.0
+          tag_name: v4.0.0
+          name: БЕЗДНА v4.0.0
           body: |
-            ParkourRunner RPG — новая версия с классами, лоутом и подземельем.
-            Скачай ParkourRunner.exe и запусти.
-            Управление: WASD, мышь, ЛКМ, Space, Q, R, E, B, F, Esc.
-          files: dist/ParkourRunner.exe
+            **БЕЗДНА** — action-RPG с видом сверху. 12 этажей башни, 3 сложности,
+            3 класса, 10 достижений, 4 способности, сундуки, 6 кубов-баффов,
+            сюжет с разговорами и 4 босса.
+
+            ### Windows
+            Скачай `Bezdna.exe` и запусти. Ничего ставить не надо.
+
+            ### Linux (Xubuntu/Ubuntu и т.п.)
+            ```
+            tar -xzf bezdna-linux-x86_64.tar.gz
+            chmod +x bezdna
+            ./bezdna
+            ```
+            Если ругается на SDL — `sudo apt install libsdl2-2.0-0`.
+
+            ### Управление
+            WASD — ходьба, мышь — прицел, ЛКМ — удар,
+            **1–4 — способности** (ВЕЕР / ЗАЛП / ГРАНАТА / КЛИЧ),
+            E — сундук (или яблоко), R — зелье, Space — рывок,
+            Q — ближайшая цель, B — магазин, F1 — достижения, Esc — пауза.
+          files: |
+            files/Bezdna.exe
+            files/bezdna-linux-x86_64.tar.gz
           generate_release_notes: false
