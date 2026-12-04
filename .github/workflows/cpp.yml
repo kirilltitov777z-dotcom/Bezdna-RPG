@@ -1,0 +1,47 @@
+name: cpp-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v3.*'
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install X11 dev libs
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev
+      - name: Configure
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM="3.5"
+      - name: Build (Linux compile check)
+        run: cmake --build build -j2
+
+  release-windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM="3.5"
+      - name: Build
+        run: cmake --build cpp/build --config Release
+      - name: Copy exe
+        run: copy cpp\build\Release\ParkourRunner.exe ParkourRunner.exe
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.0.0
+          name: ParkourRunner RPG v3.0.0 (C++ / raylib)
+          body: |
+            C++ / raylib-версия ParkourRunner RPG.
+            Сюжет на ~20 минут с разговорами (12 этажей), режимы ЛЁГКИЙ / СРЕДНИЙ / ХАРД,
+            10 достижений, 4 прицельные способности без телепорта (1-4),
+            сундуки с шансами лута, 6 кубов-баффов со штрафами, 10 сердец, сбалансированный урон.
+            Управление: WASD, мышь, ЛКМ, Space, 1-4, R, E, B, F, Esc.
+          files: ParkourRunner.exe
+          generate_release_notes: false

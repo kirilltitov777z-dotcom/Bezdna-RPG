@@ -1,0 +1,44 @@
+name: build-apk
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v2.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build APK with official Buildozer image
+        run: |
+          mkdir -p "$HOME/.buildozer"
+          docker run --rm \
+            -v "$PWD:/home/user/hostcwd" \
+            -v "$HOME/.buildozer:/home/user/.buildozer" \
+            ghcr.io/kivy/buildozer:latest \
+            android -v debug
+
+      - name: Find APK
+        id: apk
+        run: echo "path=$(find bin -name '*.apk' | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Rename APK
+        run: cp "${{ steps.apk.outputs.path }}" ParkourRunner.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.1
+          name: ParkourRunner RPG v2.0.1 (Android)
+          body: |
+            APK для телефона. Установи и запусти.
+            Сенсор: слева джойстик, справа прицел и атака, кнопки внизу.
+          files: ParkourRunner.apk
+          generate_release_notes: false
