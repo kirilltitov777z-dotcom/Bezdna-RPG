@@ -1400,13 +1400,14 @@ private:
     void drawHeart(int x, int y, float fill, float size) {
         // fill 0..1 — целое/половинчатое сердце
         Color c = fill >= 1.0f ? RD : (fill > 0.0f ? mk(150, 55, 60) : mk(58, 40, 46));
-        DrawCircle(x - size * 0.35f, y - size * 0.25f, size * 0.42f, c);
-        DrawCircle(x + size * 0.35f, y - size * 0.25f, size * 0.42f, c);
-        DrawTriangle({x - size * 0.78f, y}, {x + size * 0.78f, y}, {x, y + size * 0.85f}, c);
+        float fx = (float)x, fy = (float)y;
+        DrawCircle(x - (int)(size * 0.35f), y - (int)(size * 0.25f), size * 0.42f, c);
+        DrawCircle(x + (int)(size * 0.35f), y - (int)(size * 0.25f), size * 0.42f, c);
+        DrawTriangle({fx - size * 0.78f, fy}, {fx + size * 0.78f, fy}, {fx, fy + size * 0.85f}, c);
         if (fill > 0.0f && fill < 1.0f) {
             // половинка: правая часть тёмная
-            DrawCircle(x + size * 0.35f, y - size * 0.25f, size * 0.42f, mk(58, 40, 46));
-            DrawTriangle({x, y - size * 0.05f}, {x + size * 0.78f, y}, {x, y + size * 0.85f}, mk(58, 40, 46));
+            DrawCircle(x + (int)(size * 0.35f), y - (int)(size * 0.25f), size * 0.42f, mk(58, 40, 46));
+            DrawTriangle({fx, fy - size * 0.05f}, {fx + size * 0.78f, fy}, {fx, fy + size * 0.85f}, mk(58, 40, 46));
         }
     }
 
