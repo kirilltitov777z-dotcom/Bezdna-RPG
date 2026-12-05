@@ -5,13 +5,17 @@ package.domain = org.margycode
 
 source.dir = .
 source.include_exts = py,png
-source.exclude_dirs = .git,.github,bin,dist,build,.buildozer,.pytest_cache,__pycache__,shots,cpp,tools
+source.exclude_dirs = .git,.github,bin,dist,build,.buildozer,.pytest_cache,__pycache__,shots,cpp,tools,p4a-src
 
 version = 4.0.0
 
 # python3 3.11 + pygame 2.6.1 — проверенная связка для p4a
 # cython — нужен для сборки pygame из исходников в hostpython
 requirements = hostpython3==3.11.9,python3==3.11.9,pygame==2.6.1,cython
+
+# p4a клонируется заранее в CI и патчится (tools/patch_p4a.py):
+# pygame получает зависимость cython, cython обновляется до 3.x
+p4a.source_dir = p4a-src
 
 orientation = landscape
 fullscreen = 1

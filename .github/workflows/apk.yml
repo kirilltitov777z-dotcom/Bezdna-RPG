@@ -16,6 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Clone python-for-android (patched recipes)
+        run: |
+          git clone --depth 1 -b master https://github.com/kivy/python-for-android.git p4a-src
+          python3 tools/patch_p4a.py p4a-src
+
       - name: Build APK with official Buildozer image
         run: |
           mkdir -p "$HOME/.buildozer"
@@ -24,7 +29,7 @@ jobs:
             -v "$HOME/.buildozer:/home/user/.buildozer" \
             --entrypoint bash \
             ghcr.io/kivy/buildozer:latest \
-            -c 'set -e; python3 /home/user/hostcwd/tools/patch_buildozer.py; buildozer android debug'
+            -c 'set -e; cd /home/user/hostcwd; python3 tools/patch_buildozer.py; buildozer android debug'
 
       - name: Find APK
         id: apk

@@ -3,3 +3,4 @@ shots/
 dist/
 build/
 *.spec
+p4a-src/
