@@ -22,8 +22,9 @@ jobs:
           docker run --rm \
             -v "$PWD:/home/user/hostcwd" \
             -v "$HOME/.buildozer:/home/user/.buildozer" \
+            --entrypoint bash \
             ghcr.io/kivy/buildozer:latest \
-            android debug
+            -c 'set -e; python3 /home/user/hostcwd/tools/patch_buildozer.py; buildozer android debug'
 
       - name: Find APK
         id: apk
