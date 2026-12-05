@@ -1,13 +1,13 @@
 [app]
-title = ParkourRunner RPG
-package.name = parkourrunner
+title = БЕЗДНА
+package.name = bezdna
 package.domain = org.margycode
 
 source.dir = .
-source.include_exts = py
-source.exclude_dirs = .git,.github,bin,dist,build,.buildozer,.pytest_cache,__pycache__
+source.include_exts = py,png
+source.exclude_dirs = .git,.github,bin,dist,build,.buildozer,.pytest_cache,__pycache__,shots,cpp,tools
 
-version = 2.0.1
+version = 4.0.0
 
 # python3 3.11 + pygame 2.6.1 — проверенная связка для p4a
 requirements = hostpython3==3.11.9,python3==3.11.9,pygame==2.6.1

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - 'v2.*'
+      - 'v4.*'
 
 permissions:
   contents: write
@@ -23,22 +23,49 @@ jobs:
             -v "$PWD:/home/user/hostcwd" \
             -v "$HOME/.buildozer:/home/user/.buildozer" \
             ghcr.io/kivy/buildozer:latest \
-            android -v debug
+            android debug
 
       - name: Find APK
         id: apk
         run: echo "path=$(find bin -name '*.apk' | head -1)" >> "$GITHUB_OUTPUT"
 
       - name: Rename APK
-        run: cp "${{ steps.apk.outputs.path }}" ParkourRunner.apk
+        run: cp "${{ steps.apk.outputs.path }}" Bezdna.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: Bezdna.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.1
-          name: ParkourRunner RPG v2.0.1 (Android)
+          tag_name: v4.0.0
+          name: БЕЗДНА v4.0.0
           body: |
-            APK для телефона. Установи и запусти.
-            Сенсор: слева джойстик, справа прицел и атака, кнопки внизу.
-          files: ParkourRunner.apk
+            **БЕЗДНА** — action-RPG с видом сверху: 12 этажей башни, сюжет, 3 сложности,
+            3 класса, 4 способности, сундуки, 6 кубов-баффов, 10 ачивок, 4 босса.
+
+            ### Windows
+            Скачай `Bezdna.exe` и запусти. Ничего ставить не надо.
+
+            ### Linux (Xubuntu/Ubuntu и т.п.)
+            ```
+            tar -xzf bezdna-linux-x86_64.tar.gz
+            chmod +x bezdna
+            ./bezdna
+            ```
+            Если ругается на SDL — `sudo apt install libsdl2-2.0-0`.
+
+            ### Android
+            Скачай `Bezdna.apk` и установи (разреши установку из неизвестных источников).
+            Сенсор: слева джойстик ходьбы, справа — прицел и атака,
+            кнопки снизу справа (рывок / способность / зелье / яблоко).
+
+            ### Управление (ПК)
+            WASD — ходьба, мышь — прицел, ЛКМ — удар,
+            **1–4 — способности** (ВЕЕР / ЗАЛП / ГРАНАТА / КЛИЧ),
+            E — сундук (или яблоко), R — зелье, Space — рывок,
+            Q — ближайшая цель, B — магазин, F1 — достижения, Esc — пауза.
+          files: Bezdna.apk
           generate_release_notes: false
