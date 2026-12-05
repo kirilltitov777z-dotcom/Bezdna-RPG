@@ -31,16 +31,33 @@ else:
 # 2. pygame: добавить cython в depends
 pygame_path = os.path.join(root, "pythonforandroid", "recipes", "pygame", "__init__.py")
 src = open(pygame_path, encoding="utf-8").read()
-if "'cython'" in src:
-    print("pygame recipe already patched")
-else:
+if "'cython'" not in src:
     old = "depends = ['sdl2', 'sdl2_image', 'sdl2_mixer', 'sdl2_ttf', 'setuptools', 'jpeg', 'png']"
     new = ("depends = ['sdl2', 'sdl2_image', 'sdl2_mixer', 'sdl2_ttf', "
            "'setuptools', 'jpeg', 'png', 'cython']")
     if old not in src:
         print("PYGAME DEPENDS PATTERN NOT FOUND in", pygame_path)
         sys.exit(1)
-    open(pygame_path, "w", encoding="utf-8").write(src.replace(old, new, 1))
+    src = src.replace(old, new, 1)
     print("pygame recipe: added cython to depends")
 
+# 3. pygame: PYTHONPATH на сборку cython, чтобы hostpython увидел `import Cython`
+if "PYGAME_CYTHON_PATH" in src:
+    print("pygame PYTHONPATH already patched")
+else:
+    old = '''        env["PYGAME_ANDROID"] = "TRUE"
+        return env'''
+    new = '''        env["PYGAME_ANDROID"] = "TRUE"
+        # PYGAME_CYTHON_PATH: hostpython должен видеть cython при сборке
+        import os as _os
+        _cython_dir = self.get_recipe("cython", self.ctx).get_build_dir(arch.arch)
+        env["PYTHONPATH"] = _cython_dir + _os.pathsep + env.get("PYTHONPATH", "")
+        return env'''
+    if old not in src:
+        print("PYGAME ENV PATTERN NOT FOUND in", pygame_path)
+        sys.exit(1)
+    src = src.replace(old, new, 1)
+    print("pygame recipe: PYTHONPATH -> cython build dir")
+
+open(pygame_path, "w", encoding="utf-8").write(src)
 print("p4a patched OK")
