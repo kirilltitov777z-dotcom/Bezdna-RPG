@@ -7,7 +7,7 @@ source.dir = .
 source.include_exts = py,png
 source.exclude_dirs = .git,.github,bin,dist,build,.buildozer,.pytest_cache,__pycache__,shots,cpp,tools,p4a-src
 
-version = 4.0.0
+version = 4.0.1
 
 # python3 3.11 + pygame 2.6.1 — проверенная связка для p4a
 # cython — нужен для сборки pygame из исходников в hostpython

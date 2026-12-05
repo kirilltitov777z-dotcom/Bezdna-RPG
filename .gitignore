@@ -4,3 +4,4 @@ dist/
 build/
 *.spec
 p4a-src/
+bezdna_error.log

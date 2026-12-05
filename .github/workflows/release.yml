@@ -20,7 +20,9 @@ jobs:
       - name: Install
         run: python -m pip install --upgrade pip pygame
       - name: Syntax
-        run: python -m py_compile game.py
+        run: python -m py_compile game.py main.py crashlog.py
+      - name: Local-variable audit (UnboundLocalError)
+        run: python tools/check_locals.py game.py main.py crashlog.py
       - name: Smoke test
         env:
           SDL_VIDEODRIVER: dummy
@@ -28,6 +30,11 @@ jobs:
           SMOKE: '1'
           MOBILE: '1'
         run: timeout 90 python game.py
+      - name: Stress test (все этажи, боссы, победа)
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: timeout 600 python tools/stress_smoke.py 40000
 
   build-windows:
     needs: check
@@ -88,10 +95,11 @@ jobs:
           cp linux-bin/bezdna-linux-x86_64.tar.gz files/
           ls -la files
       - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.0
-          name: БЕЗДНА v4.0.0
+          tag_name: ${{ github.ref_name }}
+          name: БЕЗДНА ${{ github.ref_name }}
           body: |
             **БЕЗДНА** — action-RPG с видом сверху. 12 этажей башни, 3 сложности,
             3 класса, 10 достижений, 4 способности, сундуки, 6 кубов-баффов,

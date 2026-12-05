@@ -13,6 +13,10 @@ import array
 import pygame
 from pygame.locals import QUIT, KEYDOWN, MOUSEBUTTONDOWN, MOUSEBUTTONUP, MOUSEMOTION
 
+import crashlog                      # sys.excepthook + bezdna_error.log
+
+write_crash_log = crashlog.write
+
 SMOKE = os.environ.get("SMOKE") == "1"
 MOBILE = sys.platform == "android" or os.environ.get("MOBILE") == "1"
 
@@ -113,7 +117,16 @@ STORY = {
 
 pygame.init()
 pygame.display.set_caption(GAME_NAME)
-display = pygame.display.set_mode((W, H), pygame.RESIZABLE)
+
+try:
+    display = pygame.display.set_mode((W, H), pygame.RESIZABLE)
+except Exception:
+    # на Android/чужих драйверах RESIZABLE может не поддержаться
+    try:
+        display = pygame.display.set_mode((W, H))
+    except Exception:
+        # и это не вышло — берём весь экран как есть
+        display = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
 canvas = pygame.Surface((W, H))
 clock = pygame.time.Clock()
 FONTS = {}
@@ -123,8 +136,15 @@ GLOWS = {}
 # ---------------------------------------------------------------- helpers
 def fnt(size):
     if size not in FONTS:
-        FONTS[size] = pygame.font.SysFont(
-            "DejaVu Sans,Arial,Tahoma,Liberation Sans,Verdana", size, bold=True)
+        try:
+            FONTS[size] = pygame.font.SysFont(
+                "DejaVu Sans,Arial,Tahoma,Liberation Sans,Verdana", size, bold=True)
+        except Exception:
+            # шрифт системы недоступен (Android) — берём встроенный
+            try:
+                FONTS[size] = pygame.font.Font(None, size)
+            except Exception:
+                FONTS[size] = pygame.font.Font(None, 16)
     return FONTS[size]
 
 
@@ -528,12 +548,26 @@ BTN = {
 }
 
 
+def view_fit():
+    """Вписывает логическое поле 960x540 в экран без искажений.
+
+    Возвращает (масштаб, смещение_x, смещение_y). На телефоне с экраном
+    20:9 картинка больше не растягивается — по краям чёрные поля.
+    """
+    dw, dh = display.get_size()
+    if (dw, dh) == (W, H):
+        return 1.0, 0.0, 0.0
+    s = min(dw / float(W), dh / float(H))
+    return s, (dw - W * s) / 2.0, (dh - H * s) / 2.0
+
+
 def to_canvas(pos):
+    """Экранные координаты (мышь/палец) -> координаты игрового поля."""
+    s, ox, oy = view_fit()
+    if s == 1.0:
+        return pos
     x, y = pos
-    if display.get_size() != (W, H):
-        x *= W / display.get_width()
-        y *= H / display.get_height()
-    return x, y
+    return (x - ox) / s, (y - oy) / s
 
 
 def in_rect(p, r):
@@ -1079,7 +1113,7 @@ def do_dash():
 # ---------------------------------------------------------------- update
 def update(dt):
     global shake, hitmark, banner, floor_no, floor_kills, buff_t
-    global state, win_t, ach_popup, no_hit_floor
+    global state, win_t, ach_popup, no_hit_floor, story_step
     shake = max(0, shake - dt * 26)
     hitmark = max(0, hitmark - dt)
     banner = max(0, banner - dt)
@@ -1102,10 +1136,7 @@ def update(dt):
     P.anim += dt
 
     keys = pygame.key.get_pressed()
-    mx, my = pygame.mouse.get_pos()
-    if display.get_width() != W or display.get_height() != H:
-        mx *= W / display.get_width()
-        my *= H / display.get_height()
+    mx, my = to_canvas(pygame.mouse.get_pos())
     if not MOBILE:
         P.face = math.atan2(my - H / 2, mx - W / 2)
 
@@ -1955,10 +1986,15 @@ def draw_win(s):
 
 
 def present():
-    if display.get_size() != (W, H):
-        display.blit(pygame.transform.scale(canvas, display.get_size()), (0, 0))
-    else:
+    s, ox, oy = view_fit()
+    if s == 1.0:
         display.blit(canvas, (0, 0))
+    else:
+        display.fill(COL["black"])
+        nw = max(1, int(round(W * s)))
+        nh = max(1, int(round(H * s)))
+        display.blit(pygame.transform.scale(canvas, (nw, nh)),
+                     (int(round(ox)), int(round(oy))))
     pygame.display.flip()
 
 
@@ -2211,80 +2247,132 @@ def draw_current():
         render()
 
 
-running = True
-if SMOKE:
-    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+def show_crash_screen():
+    """Красный экран с трейсбеком: вместо тихого вылета — что именно упало.
+    Держится до 15 секунд или до первого нажатия; трейсбек дублируется в лог."""
+    import traceback
+    txt = "".join(traceback.format_exc())
+    path = write_crash_log(txt + "\n")
+    lines = txt.strip().splitlines()
+    frames = 0
+    try:
+        while frames < 450:
+            frames += 1
+            for ev in pygame.event.get():
+                if ev.type == QUIT or ev.type == KEYDOWN or ev.type == MOUSEBUTTONDOWN:
+                    return
+            display.fill((18, 9, 11))
+            text(display, "БЕЗДНА упала с ошибкой", 22, 18, 26, COL["red"])
+            if path:
+                text(display, "лог: " + path, 22, 52, 14, COL["gray"])
+            y = 78
+            for ln in lines[:24]:
+                text(display, ln[:118], 22, y, 13, COL["white"])
+                y += 15
+            if y < H - 30:
+                text(display, "скриншот этого экрана — и я починю",
+                     22, H - 26, 14, COL["gold"])
+            pygame.display.flip()
+            clock.tick(30)
+    except Exception:
+        pass
 
-while running:
-    dt = min(0.05, clock.tick(FPS) / 1000.0)
-    if not process_events():
-        break
 
-    if state == "dialog":
-        dlg_t += dt
-        for i in range(len(toasts) - 1, -1, -1):
-            toasts[i]["t"] -= dt
-            if toasts[i]["t"] <= 0:
-                toasts.pop(i)
-    elif state == "play":
-        if not (paused or shop_open or game_over):
-            update(dt)
-        elif game_over:
-            win_t += dt
-
-    draw_current()
-    present()
-    smoke_frame += 1
-
-    # --- smoke: снимок кадров для визуальной проверки
-    if SMOKE and os.environ.get("SHOT") == "1":
-        if smoke_frame in (5, 15, 45, 75, 145, 165, 185):
-            try:
-                out = os.environ.get("SHOT_DIR", "/tmp") + "/shot_%s_%d.png" % (state, smoke_frame)
-                pygame.image.save(display, out)
-            except Exception:
-                pass
-
-    # --- smoke: автопрогон состояний для CI
+def _run():
+    global state, dlg_i, dlg_t, paused, shop_open, game_over, win_t
+    running = True
+    smoke_frame = 0
     if SMOKE:
-        if smoke_frame == 10:
-            state = "class"
-        elif smoke_frame == 20:
-            new_game(0)
-        elif smoke_frame == 40:
-            dlg_i = len(dlg)
-            state = "play"
-        elif smoke_frame == 55:
-            use_ability(0)
-            use_ability(3)
-            attack()
-        elif smoke_frame == 70:
-            if chests:
-                open_chest(chests[0])
-        elif smoke_frame == 80:
-            paused = True
-        elif smoke_frame == 90:
-            paused = False
-            shop_open = True
-        elif smoke_frame == 100:
-            shop_open = False
-            use_potion()
-            use_apple()
-            do_dash()
-        elif smoke_frame == 115:
-            hurt_player(9999)   # смерть + экран
-        elif smoke_frame == 135:
-            new_game(1)         # маг, рестарт
-            state = "play"
-            use_ability(2)
-            attack()
-        elif smoke_frame == 155:
-            state = "ach"
-        elif smoke_frame == 175:
-            state = "win"
-        elif smoke_frame >= 200:
-            running = False
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
-pygame.quit()
-sys.exit(0)
+    while running:
+        dt = min(0.05, clock.tick(FPS) / 1000.0)
+        if not process_events():
+            break
+
+        if state == "dialog":
+            dlg_t += dt
+            for i in range(len(toasts) - 1, -1, -1):
+                toasts[i]["t"] -= dt
+                if toasts[i]["t"] <= 0:
+                    toasts.pop(i)
+        elif state == "play":
+            if not (paused or shop_open or game_over):
+                update(dt)
+            elif game_over:
+                win_t += dt
+
+        draw_current()
+        present()
+        smoke_frame += 1
+
+        # --- smoke: снимок кадров для визуальной проверки
+        if SMOKE and os.environ.get("SHOT") == "1":
+            if smoke_frame in (5, 15, 45, 75, 145, 165, 185):
+                try:
+                    out = os.environ.get("SHOT_DIR", "/tmp") + "/shot_%s_%d.png" % (state, smoke_frame)
+                    pygame.image.save(display, out)
+                except Exception:
+                    pass
+
+        # --- smoke: автопрогон состояний для CI
+        if SMOKE:
+            if smoke_frame == 10:
+                state = "class"
+            elif smoke_frame == 20:
+                new_game(0)
+            elif smoke_frame == 40:
+                dlg_i = len(dlg)
+                state = "play"
+            elif smoke_frame == 55:
+                use_ability(0)
+                use_ability(3)
+                attack()
+            elif smoke_frame == 70:
+                if chests:
+                    open_chest(chests[0])
+            elif smoke_frame == 80:
+                paused = True
+            elif smoke_frame == 90:
+                paused = False
+                shop_open = True
+            elif smoke_frame == 100:
+                shop_open = False
+                use_potion()
+                use_apple()
+                do_dash()
+            elif smoke_frame == 115:
+                hurt_player(9999)   # смерть + экран
+            elif smoke_frame == 135:
+                new_game(1)         # маг, рестарт
+                state = "play"
+                use_ability(2)
+                attack()
+            elif smoke_frame == 155:
+                state = "ach"
+            elif smoke_frame == 175:
+                state = "win"
+            elif smoke_frame >= 200:
+                running = False
+
+    pygame.quit()
+
+
+def main():
+    """Точка входа: ловит любое падение, показывает экран ошибки и пишет лог."""
+    try:
+        _run()
+    except Exception:
+        if SMOKE:
+            raise          # в CI падение должно валить сборку, а не прятаться
+        show_crash_screen()
+    finally:
+        try:
+            pygame.quit()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    main()
 
