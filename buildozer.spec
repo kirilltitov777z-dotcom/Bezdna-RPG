@@ -17,6 +17,7 @@ fullscreen = 1
 
 android.archs = arm64-v8a
 android.api = 34
+android.build-tools = 34.0.0
 android.minapi = 26
 android.ndk = 25b
 android.permissions =
