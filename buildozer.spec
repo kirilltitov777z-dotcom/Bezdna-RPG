@@ -10,7 +10,8 @@ source.exclude_dirs = .git,.github,bin,dist,build,.buildozer,.pytest_cache,__pyc
 version = 4.0.0
 
 # python3 3.11 + pygame 2.6.1 — проверенная связка для p4a
-requirements = hostpython3==3.11.9,python3==3.11.9,pygame==2.6.1
+# cython — нужен для сборки pygame из исходников в hostpython
+requirements = hostpython3==3.11.9,python3==3.11.9,pygame==2.6.1,cython
 
 orientation = landscape
 fullscreen = 1
